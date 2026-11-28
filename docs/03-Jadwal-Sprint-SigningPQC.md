@@ -91,7 +91,7 @@ Bila waktu Sprint 3 tidak cukup, DSS dan document timestamp boleh bergeser ke Sp
 - [x] TSA generasi 1 bermasa berlaku pendek dan TSA generasi 2 (KF-09, KF-10) (selesai 25 Nov, T-012)
 - [ ] Batas perlindungan dan peringatan sudah di backend (T-012); tombol Perbarui timestamp di Vue (KF-26 s.d. KF-29)
 - [x] Uji TC-06 dan TC-07 (selesai 25 Nov, T-012)
-- [ ] Pembungkus Electron yang menjalankan backend Java beserta JRE hasil jlink (KF-39)
+- [ ] Pembungkus Electron yang menjalankan backend Java beserta JRE hasil jlink (KF-39) (dibuat 28 Nov, T-026; tinggal uji di Windows)
 - [ ] Panduan penggunaan
 
 ### Sprint 5: Pengujian (11 sampai 22 Jan)

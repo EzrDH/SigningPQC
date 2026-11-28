@@ -14,6 +14,7 @@ seluruh dokumen. Format mengikuti PAdES (ETSI EN 319 142), CMS (RFC 5652, RFC 98
 | `docs/temuan/` | Catatan temuan dan hasil pengujian (T-001, T-002, ...) |
 | `backend/` | Java 25 LTS, Maven multi-modul: `signer-core` (Bouncy Castle 1.87, PDFBox 3.0.8), `pki-test` (CA uji RSA dan ML-DSA, CRL, PKCS#12), `app-server` (Spring Boot 4.2, REST lokal) |
 | `frontend/` | Vue 3 + Vite + TypeScript |
+| `desktop/` | Pembungkus Electron: menjalankan backend dengan JRE hasil jlink dan menampilkan Vue (Sprint 4) |
 | `scripts/` | Skrip bantu (uji silang OpenSSL, alur REST, lapisan PDF dengan pyHanko) |
 
 ## Menjalankan aplikasi
@@ -62,6 +63,27 @@ cd backend
 .\mvnw.cmd -B -q -DskipTests package
 java -jar app-server\target\app-server-0.1.0-SNAPSHOT.jar
 ```
+
+### Aplikasi desktop (Electron, Sprint 4)
+
+Folder `desktop/` membungkus frontend dan backend menjadi satu aplikasi Windows. Electron menjalankan backend
+dengan JRE bawaan di port acak 127.0.0.1 dan token sesi acak, lalu menghentikannya saat jendela ditutup. Pengguna
+paket tidak perlu memasang Java maupun Node. Rincian dan hasil uji ada di
+`docs/temuan/T-026-pembungkus-desktop-electron.md`.
+
+```powershell
+cd desktop
+npm install          # sekali; mengunduh Electron dan electron-builder
+npm run siapkan      # build Vue, jar backend, dan JRE hasil jlink ke desktop\sumber (butuh JDK 25 di JAVA_HOME)
+npm start            # jalankan aplikasi desktop dari kode (tanpa membuat paket)
+npm run dist         # paket siap jalan: desktop\dist\win-unpacked\SigningPQC.exe
+npm run dist:installer   # opsional: installer NSIS di desktop\dist
+npm test             # uji Node: penerus app://, CSP, backend dengan JRE jlink
+```
+
+Paket Windows harus dibangun di Windows karena JRE dibuat dari JDK di komputer yang membangun. Aplikasi desktop
+memakai folder data yang sama dengan mode web (`%USERPROFILE%\SigningPQC-uji`), jadi jangan jalankan keduanya
+bersamaan. Log backend ada di `%APPDATA%\SigningPQC\logs\backend.log`.
 
 ### Panduan singkat
 

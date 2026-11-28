@@ -28,3 +28,6 @@ output-signing/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Hasil `npm run siapkan` di desktop/ (frontend build, jar backend, JRE jlink)
+desktop/sumber/
