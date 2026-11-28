@@ -395,6 +395,65 @@ class AccountApiTest {
         assertTrue(java.util.Arrays.equals(first, Files.readAllBytes(OUTPUT_DIR.resolve("surat-ttd.pdf"))));
     }
 
+    /** T-025: PDF yang sudah ditandatangani pihak lain (CA Luar Uji buatan sendiri, pengganti CA sungguhan). */
+    static byte[] signedByForeigner(String title) throws Exception {
+        var factory = new id.pkl.signingpqc.pki.TestPkiFactory();
+        var luar = factory.createHierarchy(id.pkl.signingpqc.pki.PkiFamily.RSA, "CA Luar Uji");
+        var rekan = factory.issueSigner(luar.intermediate(),
+                new id.pkl.signingpqc.pki.SignerIdentity("Rekan Luar Uji", "Pejabat Luar", "Bagian Luar", "Instansi Luar"));
+        return new id.pkl.signingpqc.core.PadesSigner().signInvisible(
+                id.pkl.signingpqc.core.SamplePdf.create(title, "Sudah diparaf rekan."), rekan,
+                id.pkl.signingpqc.core.SignatureDetails.of("Rekan Luar Uji", "Paraf"));
+    }
+
+    @Test
+    @Order(21)
+    void pdfYangSudahDitandatanganiPihakLainBisaDitandatanganiLagi() throws Exception {
+        byte[] pdf = signedByForeigner("Surat Bersama");
+        HttpResponse<byte[]> response = sign(token, pdf, "bersama.pdf", "code", nextCode(totpSecretBase32));
+        assertEquals(200, response.statusCode(), new String(response.body(), StandardCharsets.UTF_8));
+        JsonNode result = verifyOpen(signedPdf(response));
+        JsonNode signatures = result.get("signatures");
+        assertEquals(3, signatures.size(), "tanda tangan rekan, RSA, ML-DSA");
+        assertEquals("Rekan Luar Uji", signatures.get(0).get("fieldName").asString());
+        assertTrue(signatures.get(0).get("valid").asBoolean(), "tanda tangan rekan tetap utuh");
+        assertTrue(signatures.get(1).get("valid").asBoolean() && signatures.get(2).get("valid").asBoolean());
+        assertTrue(result.get("validation").get("hybridComplete").asBoolean());
+    }
+
+    @Test
+    @Order(21)
+    void pdfTersertifikasiTanpaPerubahanDitolakSebelumKunciDibuka() throws Exception {
+        byte[] pdf = signedByForeigner("Surat Terkunci");
+        byte[] certified = certifyNoChanges(pdf);
+        // Kode sengaja salah: bila kunci sempat dibuka, jawabannya 401 dan bukan 409.
+        HttpResponse<byte[]> response = sign(token, certified, "terkunci.pdf", "code", "000000");
+        assertEquals(409, response.statusCode(), new String(response.body(), StandardCharsets.UTF_8));
+        assertTrue(new String(response.body(), StandardCharsets.UTF_8).contains("dikunci"));
+    }
+
+    /** Menandai dokumen tersertifikasi /P 1 (cukup untuk pemeriksaan izin; isi tanda tangan tidak dinilai). */
+    static byte[] certifyNoChanges(byte[] pdf) throws Exception {
+        try (var document = org.apache.pdfbox.Loader.loadPDF(pdf);
+                var out = new java.io.ByteArrayOutputStream()) {
+            var signature = document.getSignatureDictionaries().get(0).getCOSObject();
+            var params = new org.apache.pdfbox.cos.COSDictionary();
+            params.setInt(org.apache.pdfbox.cos.COSName.P, 1);
+            var reference = new org.apache.pdfbox.cos.COSDictionary();
+            reference.setItem(org.apache.pdfbox.cos.COSName.getPDFName("TransformMethod"),
+                    org.apache.pdfbox.cos.COSName.DOCMDP);
+            reference.setItem(org.apache.pdfbox.cos.COSName.getPDFName("TransformParams"), params);
+            var references = new org.apache.pdfbox.cos.COSArray();
+            references.add(reference);
+            signature.setItem(org.apache.pdfbox.cos.COSName.getPDFName("Reference"), references);
+            var perms = new org.apache.pdfbox.cos.COSDictionary();
+            perms.setItem(org.apache.pdfbox.cos.COSName.DOCMDP, signature);
+            document.getDocumentCatalog().getCOSObject().setItem(org.apache.pdfbox.cos.COSName.PERMS, perms);
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+
     @Test
     @Order(22)
     void invisibleTanpaWidgetTampak() throws Exception {

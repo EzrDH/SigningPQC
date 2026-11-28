@@ -67,6 +67,9 @@ public final class PadesSigner {
                 SignatureOptions options = new SignatureOptions();
                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
 
+            if (DocMdp.permission(document) == 1) {
+                throw new GeneralSecurityException(DocMdp.LOCKED);
+            }
             Calendar signDate = Calendar.getInstance(TimeZone.getTimeZone(SignatureAppearance.WIB));
             PDSignature signature = new PDSignature();
             signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);

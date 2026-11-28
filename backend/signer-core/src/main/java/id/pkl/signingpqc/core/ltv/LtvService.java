@@ -33,17 +33,29 @@ public final class LtvService {
     /**
      * Menyimpan rantai dan CRL untuk setiap tanda tangan (termasuk TSA signature timestamp-nya) dan setiap
      * document timestamp ke DSS. CRL diambil saat ini juga dari {@code source}.
+     *
+     * <p>Tanda tangan yang penerbitnya tidak dikenal {@code source} (misalnya tanda tangan pihak lain yang sudah ada
+     * sebelum aplikasi menandatangani, T-025) dilewati dan dibiarkan utuh. Bila tidak ada satu pun tanda tangan yang
+     * dikenal, dokumen ditolak.
      */
     public static byte[] addValidationData(byte[] pdf, RevocationSource source)
             throws IOException, GeneralSecurityException {
         Map<String, ValidationData> byKey = new LinkedHashMap<>();
+        UnknownIssuerException unknown = null;
         try (PDDocument document = Loader.loadPDF(pdf)) {
             for (PDSignature signature : document.getSignatureDictionaries()) {
-                byKey.put(DssWriter.vriKey(signature, pdf), collect(signature, pdf, source));
+                try {
+                    byKey.put(DssWriter.vriKey(signature, pdf), collect(signature, pdf, source));
+                } catch (UnknownIssuerException e) {
+                    unknown = e;
+                }
             }
         }
         if (byKey.isEmpty()) {
-            throw new GeneralSecurityException("Dokumen belum memiliki tanda tangan");
+            throw unknown != null
+                    ? new GeneralSecurityException("Dokumen tidak memiliki tanda tangan dari PKI uji ("
+                            + unknown.getMessage() + ")", unknown)
+                    : new GeneralSecurityException("Dokumen belum memiliki tanda tangan");
         }
         return DssWriter.append(pdf, byKey);
     }

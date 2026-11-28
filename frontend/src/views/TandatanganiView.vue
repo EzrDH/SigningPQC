@@ -16,6 +16,7 @@ import {
   type PageView,
   type ScreenBox,
 } from '../lib/coords'
+import { errorBelongsToConfirmation } from '../lib/confirm'
 import { useDocument } from '../stores/document'
 import { useSettings } from '../stores/settings'
 
@@ -29,6 +30,7 @@ const loadError = ref<string | null>(null)
 const confirming = ref(false)
 const busy = ref(false)
 const confirmError = ref<string | null>(null)
+const signError = ref<string | null>(null)
 const savedPath = ref<string | null>(null)
 const dialog = ref<InstanceType<typeof ConfirmDialog> | null>(null)
 
@@ -84,6 +86,7 @@ async function sign(secret: string) {
   if (!doc.file || !page.value) return
   busy.value = true
   confirmError.value = null
+  signError.value = null
   const form = new FormData()
   form.append('file', doc.file)
   form.append('page', String(page.value.pageNumber))
@@ -100,8 +103,14 @@ async function sign(secret: string) {
     savedPath.value = saved.savedPath
     confirming.value = false
   } catch (e) {
-    confirmError.value = e instanceof Error ? e.message : 'Tanda tangan gagal'
-    dialog.value?.clear()
+    const message = e instanceof Error ? e.message : 'Tanda tangan gagal'
+    if (errorBelongsToConfirmation(e)) {
+      confirmError.value = message
+      dialog.value?.clear()
+    } else {
+      confirming.value = false
+      signError.value = message
+    }
   } finally {
     busy.value = false
   }
@@ -140,6 +149,7 @@ function openConfirm() {
       </div>
       <p class="hint">{{ hint }}</p>
       <p v-if="loadError" class="err" role="alert">{{ loadError }}</p>
+      <p v-if="signError" class="err" role="alert">Tanda tangan gagal: {{ signError }}</p>
       <div v-if="savedPath" class="saved on" role="status">
         <AppIcon name="check" />
         <span>Dokumen ditandatangani dan tersimpan di<br /><code>{{ savedPath }}</code></span>
