@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.bouncycastle.asn1.x509.CRLReason;
 
 import id.pkl.signingpqc.core.ltv.RevocationSource;
+import id.pkl.signingpqc.core.ltv.UnknownIssuerException;
 import id.pkl.signingpqc.core.ltv.ValidationData;
 
 /**
@@ -58,7 +59,7 @@ public final class TestPkiRevocationSource implements RevocationSource {
         while (!isSelfSigned(current)) {
             CertificateAuthority issuer = issuerOf(current);
             if (issuer == null) {
-                throw new GeneralSecurityException("Penerbit tidak dikenal PKI uji: "
+                throw new UnknownIssuerException("Penerbit tidak dikenal PKI uji: "
                         + current.getIssuerX500Principal().getName());
             }
             crls.add(crlOf(issuer));

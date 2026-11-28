@@ -37,6 +37,7 @@ Setiap temuan (perilaku aplikasi lain, bug, keterbatasan pustaka) dan setiap has
 | T-022 | 27 Nov 2026 | Temuan keamanan dependensi | Lima kerentanan moderate `npm audit` (glob, minimatch lewat @vue/test-utils, khusus pengembangan) diatasi dengan overrides | Diperbaiki |
 | T-023 | 27 Nov 2026 | Temuan keamanan | Folder keluaran diperiksa ulang saat menyimpan: tautan simbolik atau junction ke folder data yang dibuat sesudah Pengaturan disimpan kini ditolak 409 sebelum kunci dibuka | Diperbaiki |
 | T-024 | 27 Nov 2026 | Temuan kompatibilitas | Tanda tangan RSA dengan spesimen gambar gagal divalidasi Adobe Reader ("An error occurred ..."); gambar kini dibungkus form XObject dalam dan /DecodeParms ditulis langsung; dengan root uji tepercaya RSA dan document timestamp "LTV enabled" | Diperbaiki (dikonfirmasi Adobe) |
+| T-025 | 28 Nov 2026 | Bug | PDF yang sudah ditandatangani pihak lain gagal ditandatangani ("Penerbit tidak dikenal PKI uji"); kini tanda tangan bersama diizinkan, data validasi hanya untuk tanda tangan PKI uji, dan dokumen DocMDP /P 1 ditolak sebelum kunci dibuka | Diperbaiki |
 
 ## Templat
 

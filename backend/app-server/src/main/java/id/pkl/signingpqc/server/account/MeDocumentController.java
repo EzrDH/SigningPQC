@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import id.pkl.signingpqc.core.DocMdp;
 import id.pkl.signingpqc.core.VisibleSignature;
 import id.pkl.signingpqc.core.ltv.LtvService;
 import id.pkl.signingpqc.pki.SignerPair;
@@ -80,6 +81,9 @@ public class MeDocumentController {
         }
         // Diperiksa sebelum kunci dibuka, supaya kode TOTP tidak terpakai untuk tanda tangan yang tidak bisa disimpan.
         OutputFolder.requireOutside(Path.of(account.outputDir()), pki.dataDir());
+        if (DocMdp.permission(pdf) == 1) {
+            throw ApiException.conflict(DocMdp.LOCKED);
+        }
         VisibleSignature visible = null;
         if (account.appearance() == Account.Appearance.VISIBLE) {
             Path specimen = store.dir(accountId).resolve("specimen.png");
