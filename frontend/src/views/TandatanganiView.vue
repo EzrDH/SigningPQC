@@ -17,6 +17,7 @@ import {
   type ScreenBox,
 } from '../lib/coords'
 import { errorBelongsToConfirmation } from '../lib/confirm'
+import { savedFile } from '../lib/saved'
 import { useDocument } from '../stores/document'
 import { useSettings } from '../stores/settings'
 
@@ -100,6 +101,9 @@ async function sign(secret: string) {
   form.append(settings.me?.confirmMethod === 'PASSPHRASE' ? 'passphrase' : 'code', secret)
   try {
     const saved = (await (await api.postForm('/api/me/sign', form)).json()) as SavedDocument
+    // Masukan pembimbing lapangan: dokumen bertanda tangan langsung tampil di halaman ini, dan menjadi dokumen
+    // yang dipakai tombol Verifikasi, sehingga pengguna tidak perlu kembali dan mengunggah ulang.
+    await doc.set(savedFile(saved))
     savedPath.value = saved.savedPath
     confirming.value = false
   } catch (e) {
@@ -116,6 +120,10 @@ async function sign(secret: string) {
   }
 }
 
+async function verifySigned() {
+  await router.push('/verifikasi')
+}
+
 function openConfirm() {
   confirmError.value = null
   confirming.value = true
@@ -130,7 +138,7 @@ function openConfirm() {
       </div>
       <PdfViewer v-if="doc.bytes" :data="doc.bytes" @page="onPage" @error="loadError = $event">
         <SpecimenBox
-          v-if="visible && box && page && view"
+          v-if="visible && box && page && view && !savedPath"
           v-model="box"
           :bounds="{ width: page.viewport.width, height: page.viewport.height }"
           :min-width="MIN_WIDTH_PT * view.scale"
@@ -143,11 +151,12 @@ function openConfirm() {
     <div class="panel">
       <div>
         <h2>Tandatangani</h2>
-        <p class="sub">
+        <p v-if="savedPath" class="sub">Pratinjau di samping adalah dokumen yang sudah ditandatangani.</p>
+        <p v-else class="sub">
           {{ visible ? 'Seret spesimen ke tempat tanda tangan.' : 'Dokumen akan ditandatangani tanpa gambar di halaman.' }}
         </p>
       </div>
-      <p class="hint">{{ hint }}</p>
+      <p v-if="!savedPath" class="hint">{{ hint }}</p>
       <p v-if="loadError" class="err" role="alert">{{ loadError }}</p>
       <p v-if="signError" class="err" role="alert">Tanda tangan gagal: {{ signError }}</p>
       <div v-if="savedPath" class="saved on" role="status">
@@ -157,9 +166,14 @@ function openConfirm() {
       <button v-if="!savedPath" class="btn p w" type="button" :disabled="!page || !settings.me" @click="openConfirm">
         Tandatangani
       </button>
-      <RouterLink v-else class="btn w" style="text-align: center; text-decoration: none" to="/unggah/tandatangani">
-        Tandatangani dokumen lain
-      </RouterLink>
+      <template v-else>
+        <button class="btn p w" type="button" @click="verifySigned">
+          Verifikasi dokumen ini
+        </button>
+        <RouterLink class="btn w" style="text-align: center; text-decoration: none" to="/unggah/tandatangani">
+          Tandatangani dokumen lain
+        </RouterLink>
+      </template>
     </div>
     <ConfirmDialog
       v-if="confirming && settings.me"
