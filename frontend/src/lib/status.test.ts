@@ -34,7 +34,7 @@ function layer(code: string, status: OverallStatus = 'SAH'): LayerReport {
 
 function response(
   status: OverallStatus | null,
-  opts: { codes?: string[]; warnings?: string[]; renew?: boolean; hybrid?: boolean } = {},
+  opts: { codes?: string[]; warnings?: string[]; renew?: boolean; hybrid?: boolean; docTimestamp?: boolean } = {},
 ): VerifyResponse {
   const signed = status !== null
   return {
@@ -65,7 +65,10 @@ function response(
           status,
           hybridComplete: opts.hybrid ?? status === 'SAH',
           validationTime: '2026-11-26T02:00:00Z',
-          layers: (opts.codes ?? ['OK']).map((c) => layer(c, c === 'OK' || c === 'DICABUT_SETELAH_DITANDATANGANI' ? 'SAH' : status)),
+          layers: [
+            ...(opts.codes ?? ['OK']).map((c) => layer(c, c === 'OK' || c === 'DICABUT_SETELAH_DITANDATANGANI' ? 'SAH' : status)),
+            ...(opts.docTimestamp ? [{ ...layer('OK'), revision: 5, kind: 'DOCUMENT_TIMESTAMP' as const, pades: 'LTA' }] : []),
+          ],
           protectionUntil: '2028-11-24T03:00:00Z',
           protectionLimitReason: null,
           renewalRecommended: opts.renew ?? false,
@@ -129,8 +132,27 @@ describe('describeResult', () => {
     expect(d.canRenew).toBe(false)
   })
 
-  it('perpanjangan disarankan mengikuti renewalRecommended', () => {
-    expect(describeResult(response('SAH', { renew: true })).canRenew).toBe(true)
+  it('perpanjangan disarankan mengikuti renewalRecommended pada dokumen yang sudah diarsipkan', () => {
+    expect(describeResult(response('SAH', { renew: true, docTimestamp: true })).canRenew).toBe(true)
+    expect(describeResult(response('SAH', { renew: false, docTimestamp: true })).canRenew).toBe(false)
+  })
+
+  it('B-LT sah tanpa document timestamp bisa diarsipkan, bukan diperpanjang (T-028)', () => {
+    const d = describeResult(response('SAH', { renew: true }))
+    expect(d.tone).toBe('ok')
+    expect(d.title).toBe('Dokumen sah')
+    expect(d.canArchive).toBe(true)
+    expect(d.canRenew).toBe(false)
+  })
+
+  it('dokumen yang sudah punya document timestamp tidak diarsipkan lagi', () => {
+    expect(describeResult(response('SAH', { docTimestamp: true })).canArchive).toBe(false)
+  })
+
+  it('dokumen tidak sah, tidak dapat dibuktikan, atau tanpa tanda tangan tidak bisa diarsipkan', () => {
+    expect(describeResult(response('TIDAK_SAH', { codes: ['DOKUMEN_BERUBAH'] })).canArchive).toBe(false)
+    expect(describeResult(response('TIDAK_DAPAT_DIBUKTIKAN', { codes: ['DATA_VALIDASI_TIDAK_ADA'] })).canArchive).toBe(false)
+    expect(describeResult(response(null)).canArchive).toBe(false)
   })
 
   it('RSA sah tanpa ML-DSA: sah dengan peringatan bukan hybrid (T-017 revisi)', () => {

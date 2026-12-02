@@ -27,10 +27,12 @@ public class LtvController {
 
     private final PkiService pki;
     private final TsaService tsa;
+    private final boolean widgetOnPage;
 
-    public LtvController(PkiService pki, TsaService tsa) {
+    public LtvController(PkiService pki, TsaService tsa, SigningService signing) {
         this.pki = pki;
         this.tsa = tsa;
+        this.widgetOnPage = signing.invisibleWidgetOnPage();
     }
 
     @PostMapping(value = "/validation-data", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -49,7 +51,8 @@ public class LtvController {
             throws IOException, GeneralSecurityException {
         byte[] pdf = RequestInputs.pdf(file);
         Instant when = RequestInputs.time(at);
-        byte[] out = LtvService.addDocumentTimestamp(pdf, tsa.client(tsaId, when), TsaService.profile(tsaId));
+        byte[] out = LtvService.addDocumentTimestamp(pdf, tsa.client(tsaId, when), TsaService.profile(tsaId),
+                widgetOnPage);
         return pdf(out, RequestInputs.outputName(file, "-lta"));
     }
 
@@ -61,7 +64,7 @@ public class LtvController {
         byte[] pdf = RequestInputs.pdf(file);
         Instant when = RequestInputs.time(at);
         byte[] out = LtvService.renew(pdf, pki.revocationSource(orNow(when)), tsa.client(tsaId, when),
-                TsaService.profile(tsaId));
+                TsaService.profile(tsaId), widgetOnPage);
         return pdf(out, RequestInputs.outputName(file, "-pembaruan"));
     }
 

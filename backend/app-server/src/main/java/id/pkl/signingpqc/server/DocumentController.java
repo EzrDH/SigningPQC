@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import id.pkl.signingpqc.core.ltv.LtvService;
-import id.pkl.signingpqc.core.ltv.TimestampProfile;
 
 /** Tanda tangan hybrid dan verifikasi dokumen PDF. */
 @RestController
@@ -28,19 +27,17 @@ public class DocumentController {
 
     private final SigningService signing;
     private final PkiService pki;
-    private final TsaService tsa;
     private final VerifyService verifier;
 
-    public DocumentController(SigningService signing, PkiService pki, TsaService tsa, VerifyService verifier) {
+    public DocumentController(SigningService signing, PkiService pki, VerifyService verifier) {
         this.signing = signing;
         this.pki = pki;
-        this.tsa = tsa;
         this.verifier = verifier;
     }
 
     /**
      * @param level B-B (tanpa timestamp), B-T (bawaan), B-LT (ditambah DSS), atau B-LTA (ditambah document timestamp
-     *              TSA RSA generasi 1)
+     *              TSA ML-DSA, KF-17)
      */
     @PostMapping(value = "/sign", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_PDF_VALUE)
     public ResponseEntity<byte[]> sign(@RequestPart("file") MultipartFile file, @RequestParam String signerId,
@@ -64,7 +61,7 @@ public class DocumentController {
             signed = LtvService.addValidationData(signed, pki.revocationSource(Instant.now()));
         }
         if ("B-LTA".equals(effective)) {
-            signed = LtvService.addDocumentTimestamp(signed, tsa.client("rsa-g1", null), TimestampProfile.RSA);
+            signed = signing.addDocumentTimestamp(signed);
         }
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
         return ResponseEntity.ok()

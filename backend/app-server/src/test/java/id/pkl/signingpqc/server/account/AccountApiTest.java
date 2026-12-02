@@ -379,9 +379,15 @@ class AccountApiTest {
         assertTrue(java.util.Arrays.equals(signedPdf(response), Files.readAllBytes(saved)));
         JsonNode result = verifyOpen(signedPdf(response));
         assertEquals("SAH", result.get("validation").get("status").asString(), result.toString());
+        // T-028: tanda tangan aplikasi berhenti di B-LT (DSS tanpa document timestamp); arsip langkah terpisah.
         JsonNode layers = result.get("validation").get("layers");
-        assertEquals("LTA", layers.get(layers.size() - 1).get("pades").asString(), layers.toString());
+        assertEquals("DATA_VALIDASI", layers.get(layers.size() - 1).get("kind").asString(), layers.toString());
+        assertEquals("LT", layers.get(layers.size() - 1).get("pades").asString(), layers.toString());
+        assertEquals(null, documentTimestamp(result), layers.toString());
+        assertTrue(result.get("dss").get("present").asBoolean(), result.get("dss").toString());
         assertTrue(result.get("validation").get("hybridComplete").asBoolean());
+        // T-028 varian berkas 5 (bawaan sementara): hanya widget RSA visible di /Annots halaman 1.
+        assertEquals(1, annotsOnFirstPage(signedPdf(response)));
     }
 
     @Test
@@ -470,6 +476,7 @@ class AccountApiTest {
                 assertEquals(0f, field.getWidgets().get(0).getRectangle().getWidth(), 0.01f, field.getFullyQualifiedName());
             }
         }
+        assertEquals(0, annotsOnFirstPage(signedPdf(response)), "T-028: widget invisible tidak di halaman");
         assertEquals("SAH", verifyOpen(signedPdf(response)).get("validation").get("status").asString());
         assertEquals(200, api().putJson("/api/me/settings", token, "{\"appearance\":\"VISIBLE\"}").statusCode());
     }
@@ -636,20 +643,91 @@ class AccountApiTest {
         assertTrue(rsaDetail.get("protectedBy").asString().contains("ML-DSA"), rsaDetail.toString());
         assertTrue(mlDsaDetail.get("protectedBy").isNull(), mlDsaDetail.toString());
 
-        // g. DSS dan document timestamp beserta OID kebijakan TSA
+        // g. DSS beserta OID kebijakan TSA (document timestamp baru ada setelah diarsipkan, lihat arsipkan...)
         JsonNode dss = result.get("dss");
         assertTrue(dss.get("present").asBoolean(), dss.toString());
         assertTrue(dss.get("certificates").asInt() > 0 && dss.get("crls").asInt() > 0, dss.toString());
         assertEquals("1.3.6.1.4.1.32473.1.1", rsa.get("signatureTimestamp").get("policyOid").asString());
-        JsonNode docTimestamp = null;
-        for (JsonNode layer : result.get("validation").get("layers")) {
+    }
+
+    static JsonNode documentTimestamp(JsonNode verifyResult) {
+        JsonNode found = null;
+        for (JsonNode layer : verifyResult.get("validation").get("layers")) {
             if ("DOCUMENT_TIMESTAMP".equals(layer.get("kind").asString())) {
-                docTimestamp = layer;
+                found = layer;
             }
         }
-        assertTrue(docTimestamp != null, result.get("validation").toString());
-        assertEquals("1.3.6.1.4.1.32473.1.1", docTimestamp.get("signatureTimestamp").get("policyOid").asString());
-        assertFalse("-".equals(docTimestamp.get("signatureTimestamp").get("serialHex").asString()));
+        return found;
+    }
+
+    static int annotsOnFirstPage(byte[] pdf) throws Exception {
+        try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            var annots = document.getPage(0).getCOSObject().getCOSArray(org.apache.pdfbox.cos.COSName.ANNOTS);
+            return annots == null ? 0 : annots.size();
+        }
+    }
+
+    HttpResponse<byte[]> archive(byte[] pdf, String name) throws Exception {
+        return api().multipart("POST", "/api/me/archive", token, pdf, name, "application/pdf", java.util.List.of());
+    }
+
+    /** T-028: arsip menambahkan document timestamp dari TSA ML-DSA ke dokumen B-LT. */
+    @Test
+    @Order(33)
+    void arsipkanMenambahDocumentTimestampTsaMlDsa() throws Exception {
+        int before = body(api().get("/api/me/history", token)).size();
+        byte[] signed = Files.readAllBytes(OUTPUT_DIR.resolve("surat-ttd.pdf"));
+        HttpResponse<byte[]> response = archive(signed, "surat-ttd.pdf");
+        assertEquals(200, response.statusCode(), new String(response.body(), StandardCharsets.UTF_8));
+        // T-028 varian berkas 5: document timestamp tidak menambah widget dan tidak menulis ulang objek halaman.
+        byte[] archived = signedPdf(response);
+        assertEquals(1, annotsOnFirstPage(archived));
+        long pageObject;
+        try (org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader.loadPDF(signed)) {
+            pageObject = document.getPage(0).getCOSObject().getKey().getNumber();
+        }
+        String increment = new String(archived, signed.length, archived.length - signed.length,
+                StandardCharsets.ISO_8859_1);
+        assertFalse(java.util.regex.Pattern.compile("(?m)(^|\\s)" + pageObject + " 0 obj").matcher(increment).find(),
+                "objek halaman " + pageObject + " ditulis ulang");
+        Path saved = savedPath(response);
+        assertEquals("surat-ttd-arsip.pdf", saved.getFileName().toString());
+        assertTrue(java.util.Arrays.equals(signedPdf(response), Files.readAllBytes(saved)));
+
+        JsonNode result = verifyOpen(signedPdf(response));
+        assertEquals("SAH", result.get("validation").get("status").asString(), result.toString());
+        JsonNode layers = result.get("validation").get("layers");
+        JsonNode last = layers.get(layers.size() - 1);
+        assertEquals("DOCUMENT_TIMESTAMP", last.get("kind").asString(), layers.toString());
+        assertEquals("LTA", last.get("pades").asString());
+        assertTrue(last.get("algorithm").asString().startsWith("ML-DSA"), last.toString());
+        assertTrue(last.get("subject").asString().contains("ML-DSA"), last.toString());
+        assertEquals("1.3.6.1.4.1.32473.1.1", last.get("signatureTimestamp").get("policyOid").asString());
+        assertFalse("-".equals(last.get("signatureTimestamp").get("serialHex").asString()));
+
+        JsonNode history = body(api().get("/api/me/history", token));
+        assertEquals(before + 1, history.size());
+        assertEquals("Diarsipkan", history.get(0).get("activity").asString());
+    }
+
+    @Test
+    @Order(34)
+    void arsipDitolakBilaSudahAdaDocumentTimestamp() throws Exception {
+        HttpResponse<byte[]> response = archive(Files.readAllBytes(OUTPUT_DIR.resolve("surat-ttd-arsip.pdf")),
+                "surat-ttd-arsip.pdf");
+        assertEquals(409, response.statusCode());
+        assertTrue(new String(response.body(), StandardCharsets.UTF_8).contains("sudah memiliki document timestamp"));
+        assertFalse(Files.exists(OUTPUT_DIR.resolve("surat-ttd-arsip-arsip.pdf")));
+    }
+
+    @Test
+    @Order(34)
+    void arsipDitolakBilaBelumDitandatangani() throws Exception {
+        HttpResponse<byte[]> response = archive(
+                id.pkl.signingpqc.core.SamplePdf.create("Belum Ditandatangani", "Tanpa tanda tangan."), "polos.pdf");
+        assertEquals(409, response.statusCode());
+        assertTrue(new String(response.body(), StandardCharsets.UTF_8).contains("belum ditandatangani"));
+        assertFalse(Files.exists(OUTPUT_DIR.resolve("polos-arsip.pdf")));
     }
 
     @Test

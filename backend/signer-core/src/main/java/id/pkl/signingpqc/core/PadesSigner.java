@@ -31,13 +31,28 @@ public final class PadesSigner {
     static final int ML_DSA_TIMESTAMP_SPACE = 40 * 1024;
 
     private final CadesSignatureBuilder cadesBuilder;
+    private final boolean invisibleWidgetOnPage;
 
     public PadesSigner() {
         this(new CadesSignatureBuilder());
     }
 
     public PadesSigner(CadesSignatureBuilder cadesBuilder) {
+        this(cadesBuilder, true);
+    }
+
+    /**
+     * @param invisibleWidgetOnPage true (struktur standar): widget tanda tangan invisible dipasang di /Annots halaman;
+     *                              false (varian berkas 5, T-028): widget dilepas dari halaman, lihat
+     *                              {@link WidgetHalaman}. Tanda tangan visible tidak terpengaruh.
+     */
+    public PadesSigner(boolean invisibleWidgetOnPage) {
+        this(new CadesSignatureBuilder(), invisibleWidgetOnPage);
+    }
+
+    public PadesSigner(CadesSignatureBuilder cadesBuilder, boolean invisibleWidgetOnPage) {
         this.cadesBuilder = cadesBuilder;
+        this.invisibleWidgetOnPage = invisibleWidgetOnPage;
     }
 
     public byte[] signInvisible(byte[] pdf, SigningCredential credential, SignatureDetails details)
@@ -86,7 +101,11 @@ public final class PadesSigner {
                 options.setVisualSignature(SignatureAppearance.template(document, visible, rect, lines));
                 options.setPage(visible.pageIndex());
             }
+            WidgetHalaman.Snapshot pages = WidgetHalaman.snapshot(document);
             document.addSignature(signature, options);
+            if (visible == null && !invisibleWidgetOnPage) {
+                WidgetHalaman.lepasWidgetDariHalaman(document, signature, pages);
+            }
 
             ExternalSigningSupport externalSigning = document.saveIncrementalForExternalSigning(output);
             byte[] toBeSigned;

@@ -47,7 +47,7 @@ flowchart TD
 
     UnggahTTD -- "Pilih / lepas berkas .pdf" --> TTD["Layar Tandatangani (#/tandatangani)"]
     TTD -- "Klik Tandatangani" --> DialogTTD["Modal Konfirmasi (TOTP atau Passphrase)"]
-    DialogTTD -- "Valid -> Tanda tangan Hybrid B-LTA + Simpan otomatis" --> TTDSukses["Tampil path simpan & tombol Tandatangani dokumen lain"]
+    DialogTTD -- "Valid -> Tanda tangan Hybrid B-LT + Simpan otomatis" --> TTDSukses["Tampil path simpan, tombol Verifikasi, Arsipkan (POST /api/me/archive, document timestamp TSA ML-DSA, -arsip.pdf), Tandatangani dokumen lain"]
     TTDSukses -- "Tandatangani dokumen lain" --> UnggahTTD
 
     UnggahVer -- "Pilih / lepas berkas .pdf" --> Ver["Layar Verifikasi (#/verifikasi) - Auto verifikasi"]
@@ -120,9 +120,9 @@ flowchart TD
 
 ---
 
-### 3.3. Penandatanganan Dokumen (Hybrid RSA + ML-DSA, PAdES B-LTA)
+### 3.3. Penandatanganan Dokumen (Hybrid RSA + ML-DSA, PAdES B-LT; Arsipkan ke B-LTA)
 
-Setiap penandatanganan dari aplikasi otomatis membubuhkan tanda tangan **RSA-3072** (tampil atau tersembunyi sesuai Pengaturan) + timestamp TSA RSA, lalu tanda tangan **ML-DSA-65** (selalu tersembunyi) + timestamp TSA ML-DSA, dilanjutkan penyematan data validasi (DSS) dan *document timestamp* TSA RSA G1 sehingga menghasilkan **PAdES B-LTA**.
+Setiap penandatanganan dari aplikasi otomatis membubuhkan tanda tangan **RSA-3072** (tampil atau tersembunyi sesuai Pengaturan) + timestamp TSA RSA, lalu tanda tangan **ML-DSA-65** (selalu tersembunyi) + timestamp TSA ML-DSA, dilanjutkan penyematan data validasi (DSS) sehingga menghasilkan **PAdES B-LT**. *Document timestamp* dari TSA ML-DSA (**PAdES B-LTA**, KF-17) ditambahkan lewat tombol **Arsipkan (tambah document timestamp)** di halaman Tandatangani atau Verifikasi (`POST /api/me/archive`, hasil `-arsip.pdf`); dokumen yang sudah punya document timestamp ditolak dan diarahkan ke Perpanjang (T-028).
 
 ```mermaid
 flowchart TD

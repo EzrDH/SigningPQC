@@ -33,6 +33,8 @@ const busy = ref(false)
 const confirmError = ref<string | null>(null)
 const signError = ref<string | null>(null)
 const savedPath = ref<string | null>(null)
+const archiving = ref(false)
+const archivedPath = ref<string | null>(null)
 const dialog = ref<InstanceType<typeof ConfirmDialog> | null>(null)
 
 const visible = computed(() => settings.me?.appearance === 'VISIBLE')
@@ -120,6 +122,27 @@ async function sign(secret: string) {
   }
 }
 
+/**
+ * Tanda tangan menghasilkan B-LT (T-028). Arsip menambahkan document timestamp TSA ML-DSA (B-LTA) atas dokumen yang
+ * baru ditandatangani; hasilnya menjadi dokumen yang tampil dan yang dipakai tombol Verifikasi.
+ */
+async function archiveSigned() {
+  if (!doc.file) return
+  archiving.value = true
+  signError.value = null
+  try {
+    const form = new FormData()
+    form.append('file', doc.file)
+    const saved = (await (await api.postForm('/api/me/archive', form)).json()) as SavedDocument
+    await doc.set(savedFile(saved))
+    archivedPath.value = saved.savedPath
+  } catch (e) {
+    signError.value = e instanceof Error ? e.message : 'Pengarsipan gagal'
+  } finally {
+    archiving.value = false
+  }
+}
+
 async function verifySigned() {
   await router.push('/verifikasi')
 }
@@ -158,10 +181,14 @@ function openConfirm() {
       </div>
       <p v-if="!savedPath" class="hint">{{ hint }}</p>
       <p v-if="loadError" class="err" role="alert">{{ loadError }}</p>
-      <p v-if="signError" class="err" role="alert">Tanda tangan gagal: {{ signError }}</p>
+      <p v-if="signError" class="err" role="alert">{{ savedPath ? 'Pengarsipan gagal' : 'Tanda tangan gagal' }}: {{ signError }}</p>
       <div v-if="savedPath" class="saved on" role="status">
         <AppIcon name="check" />
         <span>Dokumen ditandatangani dan tersimpan di<br /><code>{{ savedPath }}</code></span>
+      </div>
+      <div v-if="archivedPath" class="saved on" role="status">
+        <AppIcon name="check" />
+        <span>Dokumen diarsipkan (document timestamp ML-DSA) dan tersimpan di<br /><code>{{ archivedPath }}</code></span>
       </div>
       <button v-if="!savedPath" class="btn p w" type="button" :disabled="!page || !settings.me" @click="openConfirm">
         Tandatangani
@@ -169,6 +196,9 @@ function openConfirm() {
       <template v-else>
         <button class="btn p w" type="button" @click="verifySigned">
           Verifikasi dokumen ini
+        </button>
+        <button v-if="!archivedPath" class="btn w" type="button" :disabled="archiving" @click="archiveSigned">
+          {{ archiving ? 'Mengarsipkan…' : 'Arsipkan (tambah document timestamp)' }}
         </button>
         <RouterLink class="btn w" style="text-align: center; text-decoration: none" to="/unggah/tandatangani">
           Tandatangani dokumen lain

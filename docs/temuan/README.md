@@ -39,6 +39,7 @@ Setiap temuan (perilaku aplikasi lain, bug, keterbatasan pustaka) dan setiap has
 | T-024 | 27 Nov 2026 | Temuan kompatibilitas | Tanda tangan RSA dengan spesimen gambar gagal divalidasi Adobe Reader ("An error occurred ..."); gambar kini dibungkus form XObject dalam dan /DecodeParms ditulis langsung; dengan root uji tepercaya RSA dan document timestamp "LTV enabled" | Diperbaiki (dikonfirmasi Adobe) |
 | T-025 | 28 Nov 2026 | Bug | PDF yang sudah ditandatangani pihak lain gagal ditandatangani ("Penerbit tidak dikenal PKI uji"); kini tanda tangan bersama diizinkan, data validasi hanya untuk tanda tangan PKI uji, dan dokumen DocMDP /P 1 ditolak sebelum kunci dibuka | Diperbaiki |
 | T-026 | 28 Nov 2026 | Pengujian | Pembungkus desktop Electron: backend Java dengan JRE jlink di port acak dan token sesi acak, protokol `app://` dengan CSP ketat, backend berhenti bersama Electron | Lulus di container (uji Windows menyusul) |
+| T-028 | 2 Des 2026 | Temuan kompatibilitas dan perubahan perilaku | Netrust menandai RSA "Altered after signing" karena widget ML-DSA menulis ulang objek halaman 1 (/Annots) dan menolak document timestamp ETSI.RFC3161; struktur standar dipertahankan, tanda tangan aplikasi kini B-LT dan document timestamp TSA ML-DSA (KF-17) menjadi langkah Arsipkan (`POST /api/me/archive`) | Keterbatasan Netrust diterima, perilaku diubah |
 
 ## Templat
 

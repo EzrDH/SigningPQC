@@ -9,13 +9,13 @@ import java.util.List;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import id.pkl.signingpqc.core.PadesSigner;
 import id.pkl.signingpqc.core.SignatureDetails;
 import id.pkl.signingpqc.core.VisibleSignature;
 import id.pkl.signingpqc.core.ltv.LtvService;
-import id.pkl.signingpqc.core.ltv.TimestampProfile;
 import id.pkl.signingpqc.pki.PkiFamily;
 import id.pkl.signingpqc.pki.SignerPair;
 
@@ -32,11 +32,24 @@ public class SigningService {
 
     private final PkiService pki;
     private final TsaService tsa;
-    private final PadesSigner signer = new PadesSigner();
+    private final PadesSigner signer;
+    private final boolean invisibleWidgetOnPage;
 
-    public SigningService(PkiService pki, TsaService tsa) {
+    /**
+     * @param invisibleWidgetOnPage {@code signingpqc.widget-invisible-di-halaman}: false (bawaan sementara, varian
+     *                              berkas 5, T-028) melepas widget tanda tangan invisible dan document timestamp dari
+     *                              /Annots halaman; true kembali ke struktur standar
+     */
+    public SigningService(PkiService pki, TsaService tsa,
+            @Value("${signingpqc.widget-invisible-di-halaman:false}") boolean invisibleWidgetOnPage) {
         this.pki = pki;
         this.tsa = tsa;
+        this.invisibleWidgetOnPage = invisibleWidgetOnPage;
+        this.signer = new PadesSigner(invisibleWidgetOnPage);
+    }
+
+    public boolean invisibleWidgetOnPage() {
+        return invisibleWidgetOnPage;
     }
 
     public byte[] signHybrid(byte[] pdf, String signerId, String reason, String location, Placement placement,
@@ -59,10 +72,13 @@ public class SigningService {
         return signer.signInvisible(afterRsa, pair.mlDsa(), details, timestamp ? tsa.client(PkiFamily.ML_DSA) : null);
     }
 
+    /** TSA untuk document timestamp (B-LTA, KF-17): TSA ML-DSA, algoritma yang tetap aman dan masa berlaku terpanjang. */
+    public static final String DOCUMENT_TIMESTAMP_TSA = "mldsa";
+
     /**
      * Tanda tangan untuk akun: RSA (visible bila {@code visibleOrNull} tidak null, selain itu invisible), lalu ML-DSA
-     * invisible yang menutup dokumen, keduanya dengan signature timestamp; lalu data validasi (DSS) dan document
-     * timestamp TSA RSA generasi 1, sehingga hasilnya PAdES B-LTA.
+     * invisible yang menutup dokumen, keduanya dengan signature timestamp; lalu data validasi (DSS), sehingga hasilnya
+     * PAdES B-LT. Document timestamp (B-LTA) sengaja langkah terpisah, lihat {@link #archive(byte[])} (T-028).
      */
     public byte[] signHybrid(byte[] pdf, SignerPair pair, PkiService.SignerRecord record, VisibleSignature visibleOrNull)
             throws IOException, GeneralSecurityException {
@@ -74,8 +90,27 @@ public class SigningService {
                 ? signer.signVisible(pdf, pair.rsa(), details, visibleOrNull, tsa.client(PkiFamily.RSA))
                 : signer.signInvisible(pdf, pair.rsa(), details, tsa.client(PkiFamily.RSA));
         byte[] signed = signer.signInvisible(afterRsa, pair.mlDsa(), details, tsa.client(PkiFamily.ML_DSA));
-        signed = LtvService.addValidationData(signed, pki.revocationSource(Instant.now()));
-        return LtvService.addDocumentTimestamp(signed, tsa.client("rsa-g1", null), TimestampProfile.RSA);
+        return LtvService.addValidationData(signed, pki.revocationSource(Instant.now()));
+    }
+
+    /** Document timestamp dari TSA ML-DSA (lapisan B-LTA) di atas dokumen yang sudah memuat DSS. */
+    public byte[] addDocumentTimestamp(byte[] pdfWithDss) throws IOException, GeneralSecurityException {
+        return LtvService.addDocumentTimestamp(pdfWithDss, tsa.client(DOCUMENT_TIMESTAMP_TSA, null),
+                TsaService.profile(DOCUMENT_TIMESTAMP_TSA), invisibleWidgetOnPage);
+    }
+
+    /** Perpanjangan: data validasi semua lapisan, lalu document timestamp baru dari TSA ML-DSA. */
+    public byte[] renew(byte[] pdf) throws IOException, GeneralSecurityException {
+        return LtvService.renew(pdf, pki.revocationSource(Instant.now()), tsa.client(DOCUMENT_TIMESTAMP_TSA, null),
+                TsaService.profile(DOCUMENT_TIMESTAMP_TSA), invisibleWidgetOnPage);
+    }
+
+    /**
+     * Arsip (B-LT ke B-LTA): perbarui data validasi untuk semua tanda tangan dari PKI uji, lalu document timestamp TSA
+     * ML-DSA. Pemanggil memastikan dokumen sudah ditandatangani dan belum punya document timestamp.
+     */
+    public byte[] archive(byte[] signedPdf) throws IOException, GeneralSecurityException {
+        return addDocumentTimestamp(LtvService.addValidationData(signedPdf, pki.revocationSource(Instant.now())));
     }
 
     /**

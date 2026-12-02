@@ -17,7 +17,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import id.pkl.signingpqc.core.DocMdp;
 import id.pkl.signingpqc.core.VisibleSignature;
-import id.pkl.signingpqc.core.ltv.LtvService;
+import id.pkl.signingpqc.core.validation.LayerKind;
+import id.pkl.signingpqc.core.validation.OverallStatus;
 import id.pkl.signingpqc.pki.SignerPair;
 import id.pkl.signingpqc.server.ActivityLog;
 import id.pkl.signingpqc.server.ApiException;
@@ -31,9 +32,6 @@ import id.pkl.signingpqc.server.VerifyService;
 @RestController
 @RequestMapping("/api/me")
 public class MeDocumentController {
-
-    /** TSA dengan sisa masa berlaku terpanjang dan algoritma yang tetap aman (spesifikasi 6.8). */
-    static final String RENEW_TSA = "mldsa";
 
     private final AccountStore store;
     private final AccountService accounts;
@@ -138,13 +136,48 @@ public class MeDocumentController {
         if (result.validation() == null || !result.validation().renewalRecommended()) {
             throw ApiException.conflict("Dokumen ini belum perlu atau sudah tidak bisa diperpanjang");
         }
-        byte[] renewed = LtvService.renew(pdf, pki.revocationSource(Instant.now()), tsa.client(RENEW_TSA, null),
-                TsaService.profile(RENEW_TSA));
+        byte[] renewed = signing.renew(pdf);
         Path saved = OutputFolder.save(Path.of(account.outputDir()), pki.dataDir(), file.getOriginalFilename(),
                 "-diperpanjang", renewed);
         history.add(accountId, new HistoryStore.Entry(saved.getFileName().toString(), "Diperpanjang", Instant.now(),
                 "SAH", saved.toString()));
         return SavedDocument.of(renewed, saved);
+    }
+
+    /**
+     * Arsip: dokumen B-LT (tanda tangan + DSS) diberi document timestamp TSA ML-DSA sehingga menjadi B-LTA (T-028).
+     * Dokumen tanpa tanda tangan ditolak; dokumen yang sudah punya document timestamp diarahkan ke Perpanjang.
+     */
+    @PostMapping(value = "/archive", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public SavedDocument archive(@RequestAttribute(AuthInterceptor.ACCOUNT_ID) String accountId,
+            @RequestPart("file") MultipartFile file) throws IOException, GeneralSecurityException {
+        return activity.track(actors.byId(accountId), "Mengarsipkan", file.getOriginalFilename(), null,
+                MeDocumentController::savedAs, () -> archiveDocument(accountId, file));
+    }
+
+    private SavedDocument archiveDocument(String accountId, MultipartFile file)
+            throws IOException, GeneralSecurityException {
+        Account account = store.byId(accountId).orElseThrow(() -> ApiException.notFound("Akun tidak ditemukan"));
+        byte[] pdf = RequestInputs.pdf(file);
+        OutputFolder.requireOutside(Path.of(account.outputDir()), pki.dataDir());
+        VerifyService.VerifyResponse result = verifier.verify(pdf, file.getOriginalFilename(), null);
+        if (result.signatures().isEmpty()) {
+            throw ApiException.conflict("Dokumen belum ditandatangani, tidak ada yang bisa diarsipkan");
+        }
+        if (result.validation() != null && result.validation().layers().stream()
+                .anyMatch(l -> l.kind() == LayerKind.DOCUMENT_TIMESTAMP)) {
+            throw ApiException.conflict(
+                    "Dokumen sudah memiliki document timestamp; pakai Perpanjang keabsahan bila sudah waktunya");
+        }
+        if (result.validation() == null || result.validation().status() != OverallStatus.SAH) {
+            throw ApiException.conflict("Hanya dokumen yang sah yang bisa diarsipkan");
+        }
+        byte[] archived = signing.archive(pdf);
+        Path saved = OutputFolder.save(Path.of(account.outputDir()), pki.dataDir(), file.getOriginalFilename(),
+                "-arsip", archived);
+        history.add(accountId, new HistoryStore.Entry(saved.getFileName().toString(), "Diarsipkan", Instant.now(),
+                "SAH", saved.toString()));
+        return SavedDocument.of(archived, saved);
     }
 
     private static String displayName(MultipartFile file) {

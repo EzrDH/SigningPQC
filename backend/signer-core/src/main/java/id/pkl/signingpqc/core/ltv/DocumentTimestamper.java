@@ -14,6 +14,7 @@ import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
 import org.bouncycastle.tsp.TimeStampToken;
 
 import id.pkl.signingpqc.core.TimestampClient;
+import id.pkl.signingpqc.core.WidgetHalaman;
 
 /**
  * Menambahkan document timestamp (ETSI EN 319 142-1, PAdES B-LTA) sebagai pembaruan inkremental.
@@ -28,6 +29,15 @@ public final class DocumentTimestamper {
 
     public static byte[] add(byte[] pdf, TimestampClient tsa, TimestampProfile profile)
             throws IOException, GeneralSecurityException {
+        return add(pdf, tsa, profile, true);
+    }
+
+    /**
+     * @param widgetOnPage false: widget document timestamp tidak dipasang di /Annots halaman (varian berkas 5, T-028,
+     *                     lihat {@link WidgetHalaman})
+     */
+    public static byte[] add(byte[] pdf, TimestampClient tsa, TimestampProfile profile, boolean widgetOnPage)
+            throws IOException, GeneralSecurityException {
         try (PDDocument document = Loader.loadPDF(pdf);
                 SignatureOptions options = new SignatureOptions();
                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -36,7 +46,11 @@ public final class DocumentTimestamper {
             signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
             signature.setSubFilter(COSName.getPDFName(DssReader.ETSI_RFC3161));
             options.setPreferredSignatureSize(profile.reservedBytes());
+            WidgetHalaman.Snapshot pages = WidgetHalaman.snapshot(document);
             document.addSignature(signature, options);
+            if (!widgetOnPage) {
+                WidgetHalaman.lepasWidgetDariHalaman(document, signature, pages);
+            }
 
             ExternalSigningSupport external = document.saveIncrementalForExternalSigning(output);
             byte[] content;

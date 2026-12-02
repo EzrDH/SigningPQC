@@ -233,6 +233,12 @@ class RestApiTest {
         HttpResponse<byte[]> signed = postMultipart("/api/sign", pdf, "ijazah.pdf",
                 List.of("signerId", id, "level", "B-LTA"));
         assertEquals(200, signed.statusCode(), new String(signed.body(), StandardCharsets.UTF_8));
+        // T-028: document timestamp B-LTA dari TSA ML-DSA (KF-17), bukan TSA RSA G1.
+        HttpResponse<byte[]> lta = postMultipart("/api/verify", signed.body(), "ijazah.pdf", List.of());
+        JsonNode ltaLayers = json.readTree(lta.body()).get("validation").get("layers");
+        JsonNode docTimestamp = ltaLayers.get(ltaLayers.size() - 1);
+        assertEquals("DOCUMENT_TIMESTAMP", docTimestamp.get("kind").asString(), ltaLayers.toString());
+        assertTrue(docTimestamp.get("algorithm").asString().startsWith("ML-DSA"), docTimestamp.toString());
 
         Instant gen1NotAfter = null;
         for (JsonNode tsa : getJson("/api/pki").get("tsas")) {
