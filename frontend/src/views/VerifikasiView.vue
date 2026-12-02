@@ -22,8 +22,11 @@ const error = ref<string | null>(null)
 const showDetail = ref(false)
 const renewing = ref(false)
 const renewedPath = ref<string | null>(null)
+const archiving = ref(false)
+const archivedPath = ref<string | null>(null)
 
 const canRenew = computed(() => (result.value ? describeResult(result.value).canRenew : false))
+const canArchive = computed(() => (result.value ? describeResult(result.value).canArchive : false))
 
 async function verify() {
   if (!doc.file) return
@@ -59,6 +62,25 @@ async function renew() {
   }
 }
 
+/** Arsip (T-028): document timestamp TSA ML-DSA di atas dokumen B-LT, lalu hasilnya diverifikasi ulang. */
+async function archive() {
+  if (!doc.file) return
+  archiving.value = true
+  error.value = null
+  try {
+    const form = new FormData()
+    form.append('file', doc.file)
+    const saved = (await (await api.postForm('/api/me/archive', form)).json()) as SavedDocument
+    await doc.set(savedFile(saved))
+    archivedPath.value = saved.savedPath
+    await verify()
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Pengarsipan gagal'
+  } finally {
+    archiving.value = false
+  }
+}
+
 onMounted(async () => {
   if (!doc.bytes) {
     await router.replace('/unggah/verifikasi')
@@ -87,13 +109,20 @@ onMounted(async () => {
         <AppIcon name="check" />
         <span>Keabsahan diperpanjang dan tersimpan di<br /><code>{{ renewedPath }}</code></span>
       </div>
+      <div v-if="archivedPath" class="saved on" role="status">
+        <AppIcon name="check" />
+        <span>Dokumen diarsipkan (document timestamp ML-DSA) dan tersimpan di<br /><code>{{ archivedPath }}</code></span>
+      </div>
       <button v-if="canRenew && !loading" class="btn p w" type="button" :disabled="renewing" @click="renew">
         {{ renewing ? 'Memperpanjang…' : 'Perpanjang keabsahan' }}
+      </button>
+      <button v-if="canArchive && !loading" class="btn p w" type="button" :disabled="archiving" @click="archive">
+        {{ archiving ? 'Mengarsipkan…' : 'Arsipkan (tambah document timestamp)' }}
       </button>
       <button
         v-if="result && result.signatures.length && !loading"
         class="btn w"
-        :class="{ p: !canRenew }"
+        :class="{ p: !canRenew && !canArchive }"
         type="button"
         @click="showDetail = true"
       >

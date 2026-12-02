@@ -59,6 +59,11 @@ export interface ResultDescription {
   points: ResultPoint[]
   until: string | null
   canRenew: boolean
+  /**
+   * Dokumen sah B-LT tanpa document timestamp: bisa diarsipkan (document timestamp TSA ML-DSA, T-028). Selama belum
+   * diarsipkan, tombol Perpanjang disembunyikan karena arsip yang memberi lapisan pertama.
+   */
+  canArchive: boolean
   renewMessage: string | null
   /** Peringatan kuning di bawah judul, misalnya dokumen sah tetapi bukan hybrid (T-017). */
   warning: string | null
@@ -94,6 +99,7 @@ export function describeResult(res: VerifyResponse): ResultDescription {
       points: [],
       until: null,
       canRenew: false,
+      canArchive: false,
       renewMessage: null,
       warning: null,
     }
@@ -109,6 +115,7 @@ export function describeResult(res: VerifyResponse): ResultDescription {
   const first = res.signatures[0]!
   const signedAt = first.signatureTimestamp?.time ?? first.claimedSigningTime
   const change = codes.find((c) => CHANGE.includes(c))
+  const canArchive = v.status === 'SAH' && !v.layers.some((l) => l.kind === 'DOCUMENT_TIMESTAMP')
 
   let tone: Tone
   let title: string
@@ -145,7 +152,8 @@ export function describeResult(res: VerifyResponse): ResultDescription {
     subtitle,
     points,
     until: v.status === 'SAH' && v.protectionUntil ? formatDate(v.protectionUntil) : null,
-    canRenew: v.renewalRecommended,
+    canRenew: v.renewalRecommended && !canArchive,
+    canArchive,
     renewMessage: codes.includes(NOT_RENEWABLE) ? 'Masa keabsahan sudah berakhir dan tidak bisa diperpanjang lagi.' : null,
     warning:
       v.status === 'SAH' && !v.hybridComplete

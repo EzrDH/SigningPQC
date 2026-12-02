@@ -153,7 +153,7 @@ export interface VerifyResponse {
 }
 
 /**
- * Jawaban /api/me/sign dan /api/me/renew. Berupa JSON, bukan berkas PDF, agar pengelola unduhan di browser
+ * Jawaban /api/me/sign, /api/me/renew, dan /api/me/archive. Berupa JSON, bukan berkas PDF, agar pengelola unduhan di browser
  * (misalnya IDM) tidak merebut jawabannya.
  */
 export interface SavedDocument {

@@ -36,7 +36,7 @@ Cara membaca: setiap kebutuhan punya kode, prioritas (W = wajib, S = sebaiknya, 
 | KF-14 | Kedua tanda tangan memakai format CAdES detached (PAdES B-B) dan atribut signing-certificate-v2 | W | 1 |
 | KF-15 | Setiap tanda tangan diberi signature timestamp dari TSA sesuai algoritmanya (PAdES B-T) | W | 1 |
 | KF-16 | Aplikasi menyematkan data validasi (rantai sertifikat, CRL atau OCSP) ke kamus DSS (PAdES B-LT) | W | 3 |
-| KF-17 | Aplikasi menambahkan document timestamp dari TSA ML-DSA (PAdES B-LTA) | W | 3 |
+| KF-17 | Aplikasi menambahkan document timestamp dari TSA ML-DSA (PAdES B-LTA). Sejak 2 Des 2026 sebagai langkah Arsipkan terpisah setelah tanda tangan B-LT (T-028) | W | 3 |
 | KF-18 | Hasil disimpan sebagai berkas baru, berkas asli tidak ditimpa | W | 1 |
 
 ### D. Verifikasi

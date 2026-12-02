@@ -27,5 +27,8 @@ const icon = computed(() => (d.value.tone === 'ok' ? 'check' : d.value.tone === 
   </ul>
   <p v-if="d.until" class="hint">Keabsahan terjaga sampai {{ d.until }}.</p>
   <p v-if="d.canRenew" class="hint">Masa keabsahan hampir berakhir. Perpanjang agar dokumen tetap bisa dibuktikan.</p>
+  <p v-if="d.canArchive" class="hint">
+    Dokumen belum diarsipkan (tanpa document timestamp). Arsipkan agar keabsahannya bisa diperpanjang jangka panjang.
+  </p>
   <p v-if="d.renewMessage" class="hint">{{ d.renewMessage }}</p>
 </template>

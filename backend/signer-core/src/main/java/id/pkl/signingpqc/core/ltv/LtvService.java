@@ -65,10 +65,21 @@ public final class LtvService {
         return DocumentTimestamper.add(pdf, tsa, profile);
     }
 
+    /** @param widgetOnPage false: widget document timestamp tidak di /Annots halaman (varian berkas 5, T-028) */
+    public static byte[] addDocumentTimestamp(byte[] pdf, TimestampClient tsa, TimestampProfile profile,
+            boolean widgetOnPage) throws IOException, GeneralSecurityException {
+        return DocumentTimestamper.add(pdf, tsa, profile, widgetOnPage);
+    }
+
     /** Pembaruan: simpan data validasi untuk semua lapisan (termasuk timestamp terakhir), lalu timestamp baru. */
     public static byte[] renew(byte[] pdf, RevocationSource source, TimestampClient tsa, TimestampProfile profile)
             throws IOException, GeneralSecurityException {
-        return addDocumentTimestamp(addValidationData(pdf, source), tsa, profile);
+        return renew(pdf, source, tsa, profile, true);
+    }
+
+    public static byte[] renew(byte[] pdf, RevocationSource source, TimestampClient tsa, TimestampProfile profile,
+            boolean widgetOnPage) throws IOException, GeneralSecurityException {
+        return addDocumentTimestamp(addValidationData(pdf, source), tsa, profile, widgetOnPage);
     }
 
     private static ValidationData collect(PDSignature signature, byte[] pdf, RevocationSource source)
