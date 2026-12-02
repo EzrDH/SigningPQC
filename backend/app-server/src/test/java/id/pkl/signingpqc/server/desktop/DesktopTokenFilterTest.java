@@ -66,6 +66,19 @@ class DesktopTokenFilterTest {
         assertTrue(response.body().contains("\"status\":\"ok\""), response.body());
     }
 
+    /**
+     * Alamat yang dinormalkan Spring menjadi /api/... (parameter jalur, karakter ter-encode, garis miring ganda, huruf
+     * besar) dan alamat di luar /api tetap wajib membawa token: filter menutup semua permintaan saat token aktif.
+     */
+    @Test
+    void alamatTerselubungTanpaTokenDitolak() throws Exception {
+        for (String path : java.util.List.of("/api;x/health", "/%61pi/health", "/api/%68ealth", "//api/health",
+                "/api/./health", "/API/health", "/", "/index.html", "/error")) {
+            HttpResponse<String> response = get(path, null);
+            assertEquals(403, response.statusCode(), path + " -> " + response.statusCode() + " " + response.body());
+        }
+    }
+
     @Test
     void tanpaTokenDesktopFilterTidakAktif() {
         assertTrue(!new DesktopTokenFilter("").active());

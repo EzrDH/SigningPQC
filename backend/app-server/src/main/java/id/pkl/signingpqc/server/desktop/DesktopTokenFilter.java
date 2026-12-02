@@ -15,7 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Mode desktop (KF-39): bila {@code signingpqc.desktop.token} diisi, setiap permintaan {@code /api/**} wajib membawa
+ * Mode desktop (KF-39): bila {@code signingpqc.desktop.token} diisi, setiap permintaan (bukan hanya {@code /api/**}) wajib membawa
  * header {@value #HEADER} dengan token yang sama. Token dibuat acak oleh Electron setiap kali aplikasi dibuka dan
  * hanya dipasang oleh proses utama Electron, sehingga program lain atau halaman web di komputer yang sama tidak bisa
  * memakai REST lokal ini. Bila token kosong (mode web lokal), filter tidak melakukan apa pun.
@@ -35,9 +35,15 @@ public class DesktopTokenFilter extends OncePerRequestFilter {
         return token != null;
     }
 
+    /**
+     * Saat token aktif, semua permintaan diperiksa (gagal tertutup). Pengecualian berdasarkan alamat mentah tidak aman:
+     * Spring menormalkan alamat (parameter jalur {@code ;x}, karakter ter-encode, garis miring ganda) sebelum mencocokkan
+     * rute, sehingga {@code /api;x/health} lolos pemeriksaan {@code startsWith("/api/")} tetapi tetap sampai ke API.
+     * Backend desktop hanya melayani API; frontend disajikan Electron lewat {@code app://}.
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return token == null || !request.getRequestURI().startsWith("/api/");
+        return token == null;
     }
 
     @Override
