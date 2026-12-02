@@ -1,0 +1,29 @@
+# Pengemasan aplikasi desktop (KF-39, KNF-11). Jalankan `npm run dist` di Windows: JRE hasil jlink dibuat dari JDK
+# di komputer yang membangun, jadi paket Windows harus dibangun di Windows.
+appId: id.pkl.signingpqc
+productName: SigningPQC
+copyright: Lingkungan uji PKL, bukan produk BSrE
+directories:
+  output: dist
+files:
+  - package.json
+  - src/**
+# Hasil `npm run siapkan`. Ditaruh di luar asar agar JRE bisa dijalankan dan berkas frontend dibaca apa adanya.
+extraResources:
+  - from: sumber/frontend
+    to: frontend
+  - from: sumber/backend
+    to: backend
+  - from: sumber/jre
+    to: jre
+asar: true
+npmRebuild: false
+win:
+  target:
+    - dir
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: SigningPQC

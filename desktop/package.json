@@ -1,0 +1,20 @@
+{
+  "name": "signingpqc-desktop",
+  "productName": "SigningPQC",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Aplikasi desktop SigningPQC: Vue + backend Java (JRE hasil jlink) dalam Electron",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "siapkan": "node scripts/siapkan.mjs",
+    "start": "electron .",
+    "dist": "npm run siapkan && electron-builder --win dir",
+    "dist:installer": "npm run siapkan && electron-builder --win nsis",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

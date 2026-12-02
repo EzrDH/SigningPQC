@@ -1,0 +1,39 @@
+body {
+  margin: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #1f2937;
+  background: #fff;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+main {
+  max-width: 520px;
+  text-align: center;
+  padding: 24px;
+}
+h1 {
+  font-size: 22px;
+  margin-bottom: 24px;
+}
+.kecil {
+  font-size: 13px;
+  color: #6b7280;
+}
+code {
+  word-break: break-all;
+}
+.putar {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto 16px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #2563eb;
+  border-radius: 50%;
+  animation: putar 0.9s linear infinite;
+}
+@keyframes putar {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -38,6 +38,8 @@ Setiap temuan (perilaku aplikasi lain, bug, keterbatasan pustaka) dan setiap has
 | T-023 | 27 Nov 2026 | Temuan keamanan | Folder keluaran diperiksa ulang saat menyimpan: tautan simbolik atau junction ke folder data yang dibuat sesudah Pengaturan disimpan kini ditolak 409 sebelum kunci dibuka | Diperbaiki |
 | T-024 | 27 Nov 2026 | Temuan kompatibilitas | Tanda tangan RSA dengan spesimen gambar gagal divalidasi Adobe Reader ("An error occurred ..."); gambar kini dibungkus form XObject dalam dan /DecodeParms ditulis langsung; dengan root uji tepercaya RSA dan document timestamp "LTV enabled" | Diperbaiki (dikonfirmasi Adobe) |
 | T-025 | 28 Nov 2026 | Bug | PDF yang sudah ditandatangani pihak lain gagal ditandatangani ("Penerbit tidak dikenal PKI uji"); kini tanda tangan bersama diizinkan, data validasi hanya untuk tanda tangan PKI uji, dan dokumen DocMDP /P 1 ditolak sebelum kunci dibuka | Diperbaiki |
+| T-026 | 28 Nov 2026 | Pengujian | Pembungkus desktop Electron: backend Java dengan JRE jlink di port acak dan token sesi acak, protokol `app://` dengan CSP ketat, backend berhenti bersama Electron | Lulus di container (uji Windows menyusul) |
+| T-029 | 2 Des 2026 | Temuan keamanan | Token mode desktop bisa dilewati dengan alamat yang dinormalkan Spring (`/api;x/health` lolos tanpa token); `DesktopTokenFilter` kini memeriksa semua permintaan saat token aktif | Diperbaiki |
 
 ## Templat
 

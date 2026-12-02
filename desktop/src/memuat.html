@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'" />
+    <title>SigningPQC</title>
+    <link rel="stylesheet" href="memuat.css" />
+  </head>
+  <body>
+    <main>
+      <h1>SigningPQC</h1>
+      <div id="memuat">
+        <div class="putar" aria-hidden="true"></div>
+        <p>Menyiapkan layanan tanda tangan&hellip;</p>
+        <p class="kecil">Saat pertama dibuka, aplikasi membuat PKI uji dan ini bisa memakan sekitar setengah menit.</p>
+      </div>
+      <div id="galat" hidden>
+        <p><strong>Layanan tanda tangan gagal dijalankan.</strong></p>
+        <p id="pesan"></p>
+        <p class="kecil">Log backend: <code id="log"></code></p>
+        <p class="kecil">Tutup aplikasi lalu buka lagi. Bila tetap gagal, kirim berkas log tersebut.</p>
+      </div>
+    </main>
+    <script src="memuat.js"></script>
+  </body>
+</html>
